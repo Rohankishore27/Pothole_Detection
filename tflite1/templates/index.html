@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PotholeAI — Road Intelligence System</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Barlow:wght@300;400;500;600;700;900&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0c10;
+            --surface: #111318;
+            --surface2: #181c23;
+            --border: #22272f;
+            --accent: #f5a623;
+            --accent2: #e05252;
+            --green: #3cba6f;
+            --text: #e8eaf0;
+            --muted: #6b7280;
+            --mono: 'Space Mono', monospace;
+            --sans: 'Barlow', sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* SCANLINE EFFECT */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px);
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* NAVBAR */
+        nav {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+            display: flex;
+            align-items: center;
+            height: 60px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-family: var(--mono);
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 0.05em;
+            margin-right: 3rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo span {
+            color: var(--text);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 0;
+            list-style: none;
+            height: 100%;
+        }
+
+        .nav-links li a {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0 1.25rem;
+            height: 60px;
+            text-decoration: none;
+            color: var(--muted);
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .nav-links li a:hover,
+        .nav-links li a.active {
+            color: var(--text);
+            border-bottom-color: var(--accent);
+            background: rgba(245, 166, 35, 0.05);
+        }
+
+        .nav-status {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--green);
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(0.8);
+            }
+        }
+
+        /* PAGES */
+        .page {
+            display: none;
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* PAGE HEADER */
+        .page-header {
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .page-header h1 {
+            font-family: var(--mono);
+            font-size: 1.5rem;
+            color: var(--text);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .page-header p {
+            color: var(--muted);
+            font-size: 0.85rem;
+            margin-top: 0.3rem;
+        }
+
+        /* ===================== PAGE 1: LIVE DETECTION ===================== */
+        .live-layout {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 1.5rem;
+            height: calc(100vh - 200px);
+            min-height: 500px;
+        }
+
+        .camera-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-bar {
+            display: flex;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: var(--surface2);
+            border-bottom: 1px solid var(--border);
+            gap: 0.5rem;
+        }
+
+        .panel-bar-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .panel-bar-title {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-left: 0.3rem;
+            flex: 1;
+        }
+
+        .ip-bar {
+            display: flex;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            background: var(--surface2);
+            border-bottom: 1px solid var(--border);
+            align-items: center;
+        }
+
+        .ip-label {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            white-space: nowrap;
+        }
+
+        .ip-input {
+            flex: 1;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 0.85rem;
+            padding: 0.45rem 0.75rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .ip-input:focus {
+            border-color: var(--accent);
+        }
+
+        .ip-input::placeholder {
+            color: #3a4050;
+        }
+
+        .btn-connect {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            border-radius: 3px;
+            padding: 0.45rem 1rem;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-connect:hover {
+            background: #ffd166;
+        }
+
+        .btn-disconnect {
+            background: transparent;
+            color: var(--accent2);
+            border: 1px solid var(--accent2);
+            border-radius: 3px;
+            padding: 0.45rem 0.75rem;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: none;
+        }
+
+        .btn-disconnect:hover {
+            background: rgba(224, 82, 82, 0.1);
+        }
+
+        .camera-view {
+            flex: 1;
+            position: relative;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .camera-placeholder {
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .camera-placeholder i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        .camera-placeholder p {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+        }
+
+        #camera-stream {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        .cam-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        /* Corner markers */
+        .cam-overlay::before,
+        .cam-overlay::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: var(--accent);
+            border-style: solid;
+            opacity: 0.5;
+        }
+
+        .cam-overlay::before {
+            top: 12px;
+            left: 12px;
+            border-width: 2px 0 0 2px;
+        }
+
+        .cam-overlay::after {
+            bottom: 12px;
+            right: 12px;
+            border-width: 0 2px 2px 0;
+        }
+
+        .rec-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 0.3rem 0.6rem;
+            border-radius: 2px;
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--accent2);
+            letter-spacing: 0.1em;
+            display: none;
+        }
+
+        .rec-badge .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent2);
+            animation: pulse 1s infinite;
+        }
+
+        /* DETECTION PANEL */
+        .detection-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .det-header {
+            padding: 0.75rem 1rem;
+            background: var(--surface2);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .det-title {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .det-count {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--accent);
+            background: rgba(245, 166, 35, 0.1);
+            padding: 0.15rem 0.5rem;
+            border-radius: 2px;
+        }
+
+        .det-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+
+        .det-list::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .det-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .det-list::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 2px;
+        }
+
+        .det-empty {
+            padding: 2rem;
+            text-align: center;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            letter-spacing: 0.08em;
+        }
+
+        .det-item {
+            padding: 0.6rem 0.75rem;
+            border-radius: 3px;
+            margin-bottom: 0.4rem;
+            border-left: 3px solid var(--accent2);
+            background: rgba(224, 82, 82, 0.05);
+            animation: slideIn 0.3s ease;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .det-item:hover {
+            background: rgba(224, 82, 82, 0.1);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .det-item-time {
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .det-item-label {
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-top: 0.15rem;
+        }
+
+        .det-item-conf {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--accent2);
+            margin-top: 0.2rem;
+        }
+
+        .det-footer {
+            padding: 0.75rem 1rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn-sm {
+            flex: 1;
+            padding: 0.4rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 0.06em;
+        }
+
+        .btn-sm:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn-sm.danger:hover {
+            border-color: var(--accent2);
+            color: var(--accent2);
+        }
+
+        /* ===================== PAGE 2: VIDEO ANALYSIS ===================== */
+        .video-layout {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 1.5rem;
+        }
+
+        .upload-zone {
+            background: var(--surface);
+            border: 2px dashed var(--border);
+            border-radius: 4px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(245, 166, 35, 0.03);
+        }
+
+        .upload-zone input {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 2.5rem;
+            color: var(--muted);
+            margin-bottom: 1rem;
+            transition: color 0.3s;
+        }
+
+        .upload-zone:hover .upload-icon {
+            color: var(--accent);
+        }
+
+        .upload-title {
+            font-family: var(--mono);
+            font-size: 0.9rem;
+            color: var(--text);
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-sub {
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            border-radius: 3px;
+            padding: 0.6rem 1.5rem;
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background: #ffd166;
+            transform: translateY(-1px);
+        }
+
+        .video-preview-wrap {
+            margin-top: 1.5rem;
+            display: none;
+        }
+
+        .video-preview-wrap video {
+            width: 100%;
+            border-radius: 3px;
+            background: #000;
+            max-height: 320px;
+        }
+
+        .progress-bar-wrap {
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            margin-bottom: 0.4rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 2px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .analyze-btn-wrap {
+            margin-top: 1rem;
+            display: none;
+        }
+
+        /* Results timeline */
+        .results-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .timeline-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            animation: slideIn 0.3s ease;
+        }
+
+        .timeline-ts {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 700;
+            min-width: 52px;
+            padding-top: 2px;
+        }
+
+        .timeline-content {
+            flex: 1;
+        }
+
+        .timeline-label {
+            font-size: 0.82rem;
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .timeline-detail {
+            font-size: 0.72rem;
+            color: var(--muted);
+            margin-top: 0.15rem;
+        }
+
+        .sev-badge {
+            font-family: var(--mono);
+            font-size: 0.6rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 2px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+
+        .sev-high {
+            background: rgba(224, 82, 82, 0.15);
+            color: var(--accent2);
+        }
+
+        .sev-med {
+            background: rgba(245, 166, 35, 0.15);
+            color: var(--accent);
+        }
+
+        .sev-low {
+            background: rgba(60, 186, 111, 0.15);
+            color: var(--green);
+        }
+
+        /* ===================== PAGE 3: REPORTS ===================== */
+        .report-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 0.75rem 1.25rem;
+            background: var(--surface2);
+            border-bottom: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .card-body {
+            padding: 1.25rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 0.4rem;
+        }
+
+        .form-input,
+        .form-select,
+        .form-textarea {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 0.85rem;
+            padding: 0.55rem 0.75rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus,
+        .form-select:focus,
+        .form-textarea:focus {
+            border-color: var(--accent);
+        }
+
+        .form-textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-select option {
+            background: var(--surface2);
+        }
+
+        .img-upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 3px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .img-upload-zone:hover {
+            border-color: var(--accent);
+        }
+
+        .img-upload-zone input {
+            display: none;
+        }
+
+        .img-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .img-thumb {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 3px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .img-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .ai-badge {
+            position: absolute;
+            bottom: 3px;
+            left: 3px;
+            background: rgba(224, 82, 82, 0.85);
+            color: #fff;
+            font-family: var(--mono);
+            font-size: 0.55rem;
+            padding: 0.1rem 0.3rem;
+            border-radius: 2px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+
+        .remove-thumb {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.7);
+            border: none;
+            color: #fff;
+            font-size: 0.6rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .report-history {
+            grid-column: 1 / -1;
+        }
+
+        .report-row {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            gap: 1rem;
+            transition: background 0.15s;
+        }
+
+        .report-row:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .report-row-id {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--muted);
+            min-width: 60px;
+        }
+
+        .report-row-loc {
+            flex: 1;
+            font-size: 0.82rem;
+            color: var(--text);
+        }
+
+        .report-row-status {
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 2px;
+        }
+
+        .status-open {
+            background: rgba(224, 82, 82, 0.15);
+            color: var(--accent2);
+        }
+
+        .status-progress {
+            background: rgba(245, 166, 35, 0.15);
+            color: var(--accent);
+        }
+
+        .status-solved {
+            background: rgba(60, 186, 111, 0.15);
+            color: var(--green);
+        }
+
+        .report-row-date {
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            color: var(--muted);
+        }
+
+        /* SUCCESS TOAST */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--surface);
+            border: 1px solid var(--green);
+            border-radius: 4px;
+            padding: 0.75rem 1.25rem;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--green);
+            z-index: 9998;
+            animation: toastIn 0.3s ease;
+            display: none;
+        }
+
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* UTILS */
+        .flex {
+            display: flex;
+        }
+
+        .gap-1 {
+            gap: 0.5rem;
+        }
+
+        .mt-1 {
+            margin-top: 0.75rem;
+        }
+
+        .full-width {
+            width: 100%;
+        }
+
+        /* ANALYZING SPINNER */
+        .analyzing-state {
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            margin-top: 1rem;
+            background: rgba(245, 166, 35, 0.03);
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .analyzing-text {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--accent);
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav>
+        <div class="logo">⬡ POTHOLE<span>AI</span></div>
+        <ul class="nav-links">
+            <li><a onclick="showPage('live')" id="nav-live" class="active">
+                    <i class="fas fa-video"></i> Live Detection
+                </a></li>
+            <li><a onclick="showPage('video')" id="nav-video">
+                    <i class="fas fa-film"></i> Video Analysis
+                </a></li>
+            <li><a onclick="showPage('reports')" id="nav-reports">
+                    <i class="fas fa-flag"></i> Reports
+                </a></li>
+        </ul>
+        <div class="nav-status">
+            <div class="status-dot"></div>
+            SYSTEM ONLINE
+        </div>
+    </nav>
+
+    <!-- ===== PAGE 1: LIVE DETECTION ===== -->
+    <div class="page active" id="page-live">
+        <div class="page-header">
+            <h1>// Live Detection</h1>
+            <p>Connect to Raspberry Pi camera stream · Real-time pothole event logging</p>
+        </div>
+
+        <div class="live-layout">
+            <!-- Camera Panel -->
+            <div class="camera-panel">
+                <div class="panel-bar">
+                    <div class="panel-bar-dot" style="background:#e05252;width:9px;height:9px;border-radius:50%"></div>
+                    <div class="panel-bar-dot" style="background:#f5a623;width:9px;height:9px;border-radius:50%"></div>
+                    <div class="panel-bar-dot" style="background:#3cba6f;width:9px;height:9px;border-radius:50%"></div>
+                    <span class="panel-bar-title">MJPEG STREAM</span>
+                    <span id="stream-status"
+                        style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">DISCONNECTED</span>
+                </div>
+
+                <div class="ip-bar">
+                    <span class="ip-label">CAM IP</span>
+                    <input class="ip-input" id="ip-input" type="text" placeholder="192.168.1.100:8080" value="" />
+                    <span style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">/</span>
+                    <input class="ip-input" id="path-input" type="text" placeholder="video" style="max-width:90px"
+                        value="video" />
+                    <button class="btn-connect" id="btn-connect" onclick="connectCamera()">CONNECT</button>
+                    <button class="btn-disconnect" id="btn-disconnect" onclick="disconnectCamera()">✕
+                        DISCONNECT</button>
+                </div>
+
+                <div class="camera-view">
+                    <div class="camera-placeholder" id="cam-placeholder">
+                        <i class="fas fa-camera-slash"></i>
+                        <p>NO STREAM — ENTER IP TO CONNECT</p>
+                    </div>
+                    <img id="camera-stream" alt="Live Camera Feed" />
+                    <div class="cam-overlay"></div>
+                    <div class="rec-badge" id="rec-badge">
+                        <div class="dot"></div> LIVE
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detection Log Panel -->
+            <div class="detection-panel">
+                <div class="det-header">
+                    <span class="det-title">⚠ Detection Log</span>
+                    <span class="det-count" id="det-count">0</span>
+                </div>
+
+                <div class="det-list" id="det-list">
+                    <div class="det-empty" id="det-empty">NO EVENTS RECORDED<br><br>Connect camera to begin monitoring
+                    </div>
+                </div>
+
+                <div class="det-footer">
+                    <button class="btn-sm" onclick="exportLog()">EXPORT CSV</button>
+                    <button class="btn-sm danger" onclick="clearLog()">CLEAR LOG</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PAGE 2: VIDEO ANALYSIS ===== -->
+    <div class="page" id="page-video">
+        <div class="page-header">
+            <h1>// Video Analysis</h1>
+            <p>Upload road footage · AI detects pothole timestamps automatically</p>
+        </div>
+
+        <div class="video-layout">
+            <div>
+                <div class="upload-zone" id="upload-zone" onclick="document.getElementById('vid-input').click()"
+                    ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)">
+
+                    <input type="file" id="vid-input" accept="video/*" onchange="handleVideoFile(this)">
+                    <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                    <div class="upload-title">Drop video file here</div>
+                    <div class="upload-sub">MP4, AVI, MOV, MKV · Max 2GB</div>
+                    <button class="btn-primary" onclick="event.stopPropagation()">Choose File</button>
+                </div>
+
+                <div class="video-preview-wrap" id="vid-preview-wrap">
+                    <video id="vid-player" controls></video>
+                    <div class="progress-bar-wrap" id="progress-wrap">
+                        <div class="progress-label">
+                            <span>Analyzing frames...</span>
+                            <span id="progress-pct">0%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progress-fill"></div>
+                        </div>
+                    </div>
+                    <div class="analyzing-state" id="analyzing-state">
+                        <div class="spinner"></div>
+                        <span class="analyzing-text" id="analyzing-text">Extracting frames...</span>
+                    </div>
+                </div>
+
+                <div class="analyze-btn-wrap" id="analyze-btn-wrap">
+                    <button class="btn-primary" onclick="uploadVideo()">
+                        <i class="fas fa-search"></i> &nbsp;ANALYZE FOR POTHOLES
+                    </button>
+                </div>
+            </div>
+
+            <!-- Results Timeline -->
+            <div class="results-panel">
+                <div class="det-header">
+                    <span class="det-title">⏱ Pothole Timeline</span>
+                    <span class="det-count" id="vid-det-count">0</span>
+                </div>
+                <div class="det-list" id="vid-det-list">
+                    <div class="det-empty">Upload a video to begin analysis</div>
+                </div>
+                <div class="det-footer">
+                    <button class="btn-sm" onclick="exportVideoLog()">EXPORT REPORT</button>
+                    <button class="btn-sm danger" onclick="clearVideoLog()">CLEAR</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PAGE 3: REPORTS ===== -->
+    <div class="page" id="page-reports">
+        <div class="page-header">
+            <h1>// Reports</h1>
+            <p>Submit pothole reports · Upload fix verification images · AI image detection</p>
+        </div>
+
+        <div class="report-layout">
+            <!-- Submit Report -->
+            <div class="card">
+                <div class="card-header">⊞ Submit New Report</div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label class="form-label">Location / Address</label>
+                        <input class="form-input" type="text" placeholder="e.g. MG Road, Chennai" id="r-location" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Severity</label>
+                        <select class="form-select" id="r-severity">
+                            <option value="high">High — Dangerous</option>
+                            <option value="med">Medium — Needs attention</option>
+                            <option value="low">Low — Minor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-textarea" id="r-desc"
+                            placeholder="Describe the pothole, road condition, traffic impact..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Detection Source</label>
+                        <select class="form-select" id="r-source">
+                            <option>Live Camera Detection</option>
+                            <option>Video Analysis</option>
+                            <option>Manual Report</option>
+                        </select>
+                    </div>
+                    <button class="btn-primary full-width" onclick="submitReport()">SUBMIT REPORT</button>
+                </div>
+            </div>
+
+            <!-- Upload Fix Images -->
+            <div class="card">
+                <div class="card-header">🖼 Upload Fix / Resolution Images</div>
+                <div class="card-body">
+                    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem">
+                        Upload before/after images of pothole repair. AI will flag generated/synthetic images
+                        automatically.
+                    </p>
+                    <div class="img-upload-zone" onclick="document.getElementById('img-input').click()">
+                        <input type="file" id="img-input" accept="image/*" multiple onchange="handleImages(this)" />
+                        <i class="fas fa-images"
+                            style="font-size:1.5rem;color:var(--muted);margin-bottom:0.5rem;display:block"></i>
+                        <div style="font-family:var(--mono);font-size:0.75rem;color:var(--muted)">Click or drag images
+                            here</div>
+                    </div>
+                    <div class="img-preview-grid" id="img-preview-grid"></div>
+                    <div id="ai-warning"
+                        style="display:none;margin-top:0.75rem;padding:0.6rem 0.75rem;background:rgba(224,82,82,0.08);border:1px solid rgba(224,82,82,0.3);border-radius:3px;font-size:0.78rem;color:var(--accent2)">
+                        ⚠ One or more images may be AI-generated. Please verify before submitting.
+                    </div>
+                    <button class="btn-primary full-width mt-1" onclick="attachImages()">ATTACH TO REPORT</button>
+                </div>
+            </div>
+
+            <!-- Report History -->
+            <div class="card report-history">
+                <div class="card-header">📋 Report History</div>
+                <div id="report-list">
+                    <!-- populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ======================================================
+        // NAVIGATION
+        // ======================================================
+        function showPage(name) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+            document.getElementById('page-' + name).classList.add('active');
+            document.getElementById('nav-' + name).classList.add('active');
+        }
+
+        // ======================================================
+        // PAGE 1: LIVE DETECTION
+        // ======================================================
+        let detections = [];
+        let detCount = 0;
+        let connected = false;
+
+
+        function connectCamera() {
+
+            const stream = document.getElementById('camera-stream');
+
+            stream.src = "/video-feed/";
+            stream.style.display = 'block';
+            document.getElementById('cam-placeholder').style.display = 'none';
+
+            document.getElementById('rec-badge').style.display = 'flex';
+            document.getElementById('stream-status').textContent = 'CONNECTED · LAPTOP CAM';
+            document.getElementById('stream-status').style.color = 'var(--green)';
+
+            document.getElementById('btn-connect').style.display = 'none';
+            document.getElementById('btn-disconnect').style.display = 'block';
+            showToast('Laptop camera connected');
+            startLiveDetection();
+        }
+
+
+        function disconnectCamera() {
+
+            const stream = document.getElementById('camera-stream');
+            stream.src = "";
+
+            document.getElementById('cam-placeholder').style.display = 'block';
+            document.getElementById('rec-badge').style.display = 'none';
+            document.getElementById('stream-status').textContent = 'DISCONNECTED';
+            document.getElementById('stream-status').style.color = 'var(--muted)';
+
+            document.getElementById('btn-connect').style.display = 'block';
+            document.getElementById('btn-disconnect').style.display = 'none';
+
+            showToast('Camera disconnected');
+        }
+
+
+
+        function addDetection(ts, size, conf) {
+            detCount++;
+            document.getElementById('det-count').textContent = detCount;
+            document.getElementById('det-empty').style.display = 'none';
+
+            const item = document.createElement('div');
+            item.className = 'det-item';
+            item.innerHTML = `
+    <div class="det-item-time">⏱ ${ts}</div>
+    <div class="det-item-label">Pothole detected · ${size}</div>
+    <div class="det-item-conf">Confidence: ${conf}</div>
+  `;
+
+            const list = document.getElementById('det-list');
+            list.insertBefore(item, list.firstChild);
+
+            detections.unshift({ ts, size, conf });
+
+            // Flash effect
+            item.style.boxShadow = '0 0 12px rgba(224,82,82,0.4)';
+            setTimeout(() => item.style.boxShadow = '', 1000);
+        }
+
+        function clearLog() {
+            detections = [];
+            detCount = 0;
+            document.getElementById('det-count').textContent = '0';
+            document.getElementById('det-list').innerHTML = '<div class="det-empty" id="det-empty">NO EVENTS RECORDED<br><br>Connect camera to begin monitoring</div>';
+        }
+
+        function exportLog() {
+            if (!detections.length) { showToast('No detections to export', true); return; }
+            const csv = 'Time,Size,Confidence\n' + detections.map(d => `${d.ts},${d.size},${d.conf}`).join('\n');
+            download('pothole_log.csv', csv, 'text/csv');
+            showToast('Log exported');
+        }
+
+        // ======================================================
+        // PAGE 2: VIDEO ANALYSIS
+        // ======================================================
+        let videoFile = null;
+        let vidDetections = [];
+        let vidDetCount = 0;
+
+        function dragOver(e) { e.preventDefault(); document.getElementById('upload-zone').classList.add('drag-over'); }
+        function dragLeave(e) { document.getElementById('upload-zone').classList.remove('drag-over'); }
+        function dropFile(e) {
+            e.preventDefault();
+            document.getElementById('upload-zone').classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('video/')) loadVideo(file);
+        }
+
+        function handleVideoFile(input) {
+            const file = input.files[0];
+            if (file) loadVideo(file);
+        }
+
+        function loadVideo(file) {
+            videoFile = file;
+            const url = URL.createObjectURL(file);
+            const player = document.getElementById('vid-player');
+            player.src = url;
+            document.getElementById('vid-preview-wrap').style.display = 'block';
+            document.getElementById('analyze-btn-wrap').style.display = 'block';
+            showToast('Video loaded: ' + file.name);
+        }
+
+        function addVideoDetection(ts, sev, label, secs) {
+            vidDetCount++;
+            document.getElementById('vid-det-count').textContent = vidDetCount;
+
+            const sevClass = { HIGH: 'sev-high', MED: 'sev-med', LOW: 'sev-low' }[sev];
+            const item = document.createElement('div');
+            item.className = 'timeline-item';
+            item.style.cursor = 'pointer';
+            item.onclick = () => {
+                const player = document.getElementById('vid-player');
+                if (player.src) { player.currentTime = secs; player.play(); }
+            };
+            item.innerHTML = `
+    <div class="timeline-ts">${ts}</div>
+    <div class="timeline-content">
+      <div class="timeline-label">${label}</div>
+      <div class="timeline-detail">Click to jump to timestamp</div>
+    </div>
+    <span class="sev-badge ${sevClass}">${sev}</span>
+  `;
+
+            const list = document.getElementById('vid-det-list');
+            list.appendChild(item);
+            list.scrollTop = list.scrollHeight;
+
+            vidDetections.push({ ts, sev, label });
+        }
+
+        function formatTime(secs) {
+            const m = Math.floor(secs / 60).toString().padStart(2, '0');
+            const s = (secs % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function clearVideoLog() {
+            vidDetections = [];
+            vidDetCount = 0;
+            document.getElementById('vid-det-count').textContent = '0';
+            document.getElementById('vid-det-list').innerHTML = '<div class="det-empty">Upload a video to begin analysis</div>';
+        }
+
+        function exportVideoLog() {
+            if (!vidDetections.length) { showToast('No detections to export', true); return; }
+            const csv = 'Timestamp,Severity,Label\n' + vidDetections.map(d => `${d.ts},${d.sev},${d.label}`).join('\n');
+            download('video_analysis_report.csv', csv, 'text/csv');
+            showToast('Report exported');
+        }
+
+        // ======================================================
+        // PAGE 3: REPORTS
+        // ======================================================
+        let reports = [
+            { id: 'RPT-001', location: 'Anna Salai, Chennai', status: 'solved', date: '2025-02-10' },
+            { id: 'RPT-002', location: 'OMR Sholinganallur', status: 'progress', date: '2025-02-14' },
+            { id: 'RPT-003', location: 'GST Road, Tambaram', status: 'open', date: '2025-02-17' },
+        ];
+
+        let uploadedImages = [];
+        let aiFlagCount = 0;
+
+        function renderReports() {
+            const list = document.getElementById('report-list');
+            list.innerHTML = reports.map(r => `
+    <div class="report-row">
+      <span class="report-row-id">${r.id}</span>
+      <span class="report-row-loc">${r.location}</span>
+      <span class="report-row-status status-${r.status}">${r.status.toUpperCase()}</span>
+      <span class="report-row-date">${r.date}</span>
+    </div>
+  `).join('');
+        }
+
+        function submitReport() {
+            const loc = document.getElementById('r-location').value.trim();
+            if (!loc) { showToast('Enter a location', true); return; }
+
+            const sev = document.getElementById('r-severity').value;
+            const desc = document.getElementById('r-desc').value;
+            const source = document.getElementById('r-source').value;
+
+            const id = 'RPT-' + String(reports.length + 1).padStart(3, '0');
+            const today = new Date().toISOString().split('T')[0];
+
+            reports.unshift({ id, location: loc, status: 'open', date: today, sev, desc, source });
+            renderReports();
+
+            document.getElementById('r-location').value = '';
+            document.getElementById('r-desc').value = '';
+            showToast('Report ' + id + ' submitted successfully!');
+        }
+
+        function handleImages(input) {
+            const files = Array.from(input.files);
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const isAI = detectAI(file.name, e.target.result);
+                    addImageThumb(e.target.result, isAI, file.name);
+                    if (isAI) {
+                        aiFlagCount++;
+                        document.getElementById('ai-warning').style.display = 'block';
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function detectAI(filename, dataUrl) {
+            // Heuristic simulation: real detection would use an AI model via API
+            // Here we simulate: flag some images randomly or by size patterns
+            const fn = filename.toLowerCase();
+            if (fn.includes('ai') || fn.includes('gen') || fn.includes('midjourney') || fn.includes('stable')) return true;
+            // Simulate ~25% detection rate for demo
+            return Math.random() < 0.25;
+        }
+
+        function addImageThumb(src, isAI, name) {
+            const grid = document.getElementById('img-preview-grid');
+            const idx = uploadedImages.length;
+            uploadedImages.push({ src, isAI, name });
+
+            const wrap = document.createElement('div');
+            wrap.className = 'img-thumb';
+            wrap.id = 'thumb-' + idx;
+            wrap.innerHTML = `
+    <img src="${src}" alt="${name}" />
+    ${isAI ? '<span class="ai-badge">AI GEN</span>' : ''}
+    <button class="remove-thumb" onclick="removeThumb(${idx})">✕</button>
+  `;
+            grid.appendChild(wrap);
+        }
+
+        function removeThumb(idx) {
+            const el = document.getElementById('thumb-' + idx);
+            if (el) el.remove();
+            if (uploadedImages[idx]?.isAI) {
+                aiFlagCount--;
+                if (aiFlagCount <= 0) {
+                    aiFlagCount = 0;
+                    document.getElementById('ai-warning').style.display = 'none';
+                }
+            }
+            uploadedImages[idx] = null;
+        }
+
+        function attachImages() {
+            const valid = uploadedImages.filter(Boolean);
+            if (!valid.length) { showToast('No images selected', true); return; }
+            showToast(`${valid.length} image(s) attached to report`);
+        }
+
+        // ======================================================
+        // UTILS
+        // ======================================================
+        function showToast(msg, isError) {
+            const t = document.getElementById('toast');
+            t.textContent = (isError ? '✕ ' : '✓ ') + msg;
+            t.style.borderColor = isError ? 'var(--accent2)' : 'var(--green)';
+            t.style.color = isError ? 'var(--accent2)' : 'var(--green)';
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        function download(filename, content, type) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([content], { type }));
+            a.download = filename;
+            a.click();
+        }
+        async function handleImages(input) {
+            const file = input.files[0];
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const res = await fetch("/verify-image/", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await res.json();
+
+            if (data.status === "AI_GENERATED") {
+                showToast("AI Generated Image Detected. Upload real road image.", true);
+                return;
+            }
+
+            showToast("Image verified successfully");
+        }
+        // INIT
+        renderReports();
+        async function uploadVideo() {
+            const fileInput = document.getElementById("vid-input");
+
+            if (!fileInput.files.length) {
+                showToast("Select a video first", true);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            showToast("Analyzing video...");
+
+            const res = await fetch("/upload/", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await res.json();
+            vidDetections = [];
+            vidDetCount = 0;
+            document.getElementById("vid-det-list").innerHTML = "";
+            if (!data.detections.length) {
+                showToast("No potholes detected");
+                return;
+            }
+
+            data.detections.forEach(ts => {
+                addVideoDetection(ts, "HIGH", "Pothole Detected", 0);
+            });
+            showToast("Detection complete");
+        }
+        let liveInterval = null;
+
+        function startLiveDetection() {
+
+            liveInterval = setInterval(async () => {
+
+                const res = await fetch("/live-detect/");
+                const data = await res.json();
+
+                if (data.detected) {
+
+                    const now = new Date();
+                    const ts = now.toLocaleTimeString("en-IN", { hour12: false });
+
+                    addDetection(ts, "Live Camera", data.confidence.toFixed(2));
+                }
+
+            }, 1000);  // check every 1 second
+        }
+    </script>
+</body>
+
+</html>
